@@ -1,0 +1,30 @@
+$ kubectl -n task-api get deployments,statefulsets,pods,services,pvc
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/task-api   2/2     2            2           13m
+
+NAME                     READY   AGE
+statefulset.apps/redis   1/1     13m
+
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/redis-0                     1/1     Running   0          7m44s
+pod/task-api-764547d8dd-bqcjw   1/1     Running   0          2m32s
+pod/task-api-764547d8dd-km2cq   1/1     Running   0          2m25s
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+service/redis      ClusterIP   None            <none>        6379/TCP       13m
+service/task-api   NodePort    10.96.165.160   <none>        80:30080/TCP   13m
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-redis-0   Bound    pvc-3bf61613-c3e9-4da1-881e-78f52d187ff7   1Gi        RWO            standard       <unset>                 13m
+
+$ kubectl -n task-api rollout history deployment/task-api
+deployment.apps/task-api 
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+3         <none>
+4         <none>
+5         <none>
+6         <none>
+7         <none>
+
