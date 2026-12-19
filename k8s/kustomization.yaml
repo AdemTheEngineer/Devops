@@ -1,0 +1,8 @@
+# Deploy everything with: kubectl apply -k k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: task-api
+resources:
+  - namespace.yaml
+  - redis.yaml
+  - api.yaml
