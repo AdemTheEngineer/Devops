@@ -1,0 +1,58 @@
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 33 files tracked by git with 141 Code rules:
+                                                                                                                        
+  Language      Rules   Files          Origin      Rules                                                                
+ ─────────────────────────────        ───────────────────                                                               
+  <multilang>      36      33          Community     141                                                                
+  yaml             24      11                                                                                           
+  java             60       5                                                                                           
+  dockerfile        7       1                                                                                           
+                                                                                                                        
+                   
+                   
+┌─────────────────┐
+│ 7 Code Findings │
+└─────────────────┘
+                               
+    .github/workflows/ci-cd.yml
+    ❯❱ yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+          ❰❰ Blocking ❱❱
+          GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently   
+          repointed by the action owner, enabling supply-chain attacks — as seen in the trivy-action and kics-
+          github-action compromises. Pin the reference to a full 40-character commit SHA instead, e.g. `uses: 
+          actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608`.                                         
+          Details: https://sg.run/2LgAL                                                                       
+                                                                                                              
+           21┆ - uses: actions/checkout@v7
+            ⋮┆----------------------------------------
+           22┆ - uses: actions/setup-java@v6
+            ⋮┆----------------------------------------
+           33┆ - uses: actions/checkout@v7
+            ⋮┆----------------------------------------
+           35┆ - uses: actions/upload-artifact@v7
+            ⋮┆----------------------------------------
+           49┆ - uses: actions/checkout@v7
+            ⋮┆----------------------------------------
+           55┆ uses: helm/kind-action@v1
+            ⋮┆----------------------------------------
+           74┆ - uses: actions/upload-artifact@v7
+
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 7 (7 blocking)
+ • Rules run: 126
+ • Targets scanned: 33
+ • Parsed lines: ~100.0%
+ • Scan skipped: 
+   ◦ Matching --exclude patterns: 3
+   ◦ Files matching .semgrepignore patterns: 1
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 126 rules on 33 files: 7 findings.
