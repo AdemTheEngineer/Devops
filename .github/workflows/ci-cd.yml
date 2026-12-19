@@ -1,0 +1,99 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the older run (never on main)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - run: bash mvnw -B verify
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/sast.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sast-report
+          path: reports/
+
+  deploy:
+    name: Image, deploy, DAST, publish
+    needs: [test, sast]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the image
+        run: docker build -t task-api:local .
+
+      - name: Create a Kubernetes cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          cluster_name: devops
+          config: k8s/kind-config.yaml
+
+      - name: Deploy to Kubernetes
+        run: |
+          kind load docker-image task-api:local --name devops
+          kubectl apply -k k8s
+          kubectl -n task-api rollout status statefulset/redis --timeout=180s
+          kubectl -n task-api rollout status deployment/task-api --timeout=180s
+
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh
+
+      - name: DAST (OWASP ZAP)
+        run: bash scripts/dast.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dast-report
+          path: reports/
+          if-no-files-found: ignore
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n task-api get pods -o wide
+          kubectl -n task-api logs -l app=task-api --tail=50
+
+      # Only code merged to main is published, and it is the exact image tested above
+      - name: Publish to GitHub Container Registry
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          image="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in "$GITHUB_SHA" latest; do
+            docker tag task-api:local "$image:$tag"
+            docker push "$image:$tag"
+          done
